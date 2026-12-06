@@ -108,7 +108,7 @@ function e3Live(src, mirror, ae, t, fmt, w, h) {
   /* low light, no flash: the shutter drags, so the last three frames smear together (0.65 / 0.25 / 0.10) */
   const k = E3L.valid >= 3 ? clamp((ae.iso - 1.35) / .35, 0, 1) : 0, iso = ae.iso;
   const T = e3Buf('T', w, h);
-  run('e3b', T, { t0:cur, t1:p1, t2:p2, tNoise:NOISE }, { wt:[1 - .35 * k, .25 * k, .10 * k], noiseL:1.6 * iso * (mirror ? 1.25 : 1) * .45, noiseC:1.8 * iso * .3,
+  run('e3b', T, { t0:cur, t1:p1, t2:p2, tNoise:NOISE }, { wt:[1 - .35 * k, .25 * k, .10 * k], noiseL:(.2 + .55 * clamp((iso - .9) / 1.2, 0, 1)) * (mirror ? 1.2 : 1), noiseC:.1 + .45 * clamp((iso - .9) / 1.2, 0, 1),
     res:[w, h], seed:[Math.random() * 512, Math.random() * 512], asp:w / h, vig:.3, fAmt:0, fBoost:0 });
   const a = e3Buf('b4a', w / 4, h / 4), a2 = e3Buf('b4b', w / 4, h / 4), b = e3Buf('b8a', w / 8, h / 8), b2 = e3Buf('b8b', w / 8, h / 8);
   run('e3br', a, { t:T }, { dpx:[1 / a.w, 1 / a.h], thr:.85 });
@@ -194,11 +194,13 @@ async function e3Develop() {
   /* flash: exposure is locked low so the room stays deep, and the light lands centre-weighted */
   const gain = fl ? Math.min(a.gain, 1) * (meta.realFlash ? .95 : .82) : a.gain;
   const wb = fl ? a.cast.map(c => 1 + (c - 1) * .4) : a.cast;
-  const A = mk(oW, oH);
-  run('e3a', A, { tVid:tSrc }, { crop:[cx / fw, cy / fh, cw / fw, ch / fh], mirror:0, k1, asp, gain, wbL:wb, px:[cw / fw / oW * .9, ch / fh / oH * .9], defocus:0 });
-  const fm = front ? 1.25 : 1, B0 = mk(oW, oH);
-  run('e3b', B0, { t0:A, t1:A, t2:A, tNoise:NOISE }, { wt:[1, 0, 0], noiseL:1.6 * a.iso * fm * .3, noiseC:1.8 * a.iso * fm * .26,
-    res:[oW, oH], seed:[Math.random() * 512, Math.random() * 512], asp, vig:.3, fAmt:fl ? 1 : 0, fBoost:fl ? (meta.realFlash ? .28 : .35 + .75 * dark) : 0 });
+  /* the sensor works at its own pixel grid (the cropped frame), so noise is born there and gets scaled up with the picture: grain that is in the image, never a layer on top */
+  const sW = Math.min(oW, Math.max(16, Math.round(cw))), sH = Math.min(oH, Math.max(16, Math.round(ch)));
+  const A = mk(sW, sH);
+  run('e3a', A, { tVid:tSrc }, { crop:[cx / fw, cy / fh, cw / fw, ch / fh], mirror:0, k1, asp, gain, wbL:wb, px:[cw / fw / sW * .45, ch / fh / sH * .45], defocus:0 });
+  const fm = front ? 1.2 : 1, nk = clamp((a.iso - .9) / 1.2, 0, 1), B0 = mk(sW, sH);
+  run('e3b', B0, { t0:A, t1:A, t2:A, tNoise:NOISE }, { wt:[1, 0, 0], noiseL:(.14 + .5 * nk) * fm, noiseC:(.08 + .42 * nk) * fm,
+    res:[sW, sH], seed:[Math.random() * 512, Math.random() * 512], asp, vig:.3, fAmt:fl ? 1 : 0, fBoost:fl ? (meta.realFlash ? .28 : .35 + .75 * dark) : 0 });
   /* halation: highlights above 0.85 bloom out through two blur scales */
   const d1 = Math.max(4, Math.round(Math.max(oW, oH) / 160)), b1 = mk(oW / d1, oH / d1), b1t = mk(oW / d1, oH / d1), b2 = mk(oW / d1 / 2, oH / d1 / 2), b2t = mk(oW / d1 / 2, oH / d1 / 2);
   run('e3br', b1, { t:B0 }, { dpx:[1 / b1.w, 1 / b1.h], thr:.85 });
