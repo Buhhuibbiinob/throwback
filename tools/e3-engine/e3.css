@@ -1,0 +1,54 @@
+<style id="e3Style">
+/* ---- E3: mode bar, stop motion / time-lapse HUD, the Vault, Camera Roll ---- */
+.e3bar{position:relative;z-index:3;flex:0 0 auto;height:calc(30*var(--u));overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;background:#000;border-bottom:1px solid #2b2d30}
+.e3bar::-webkit-scrollbar{display:none}
+.e3bar[hidden]{display:none}
+.e3track{display:flex;align-items:center;gap:calc(4*var(--u));height:100%;padding:0 calc(10*var(--u));width:max-content;min-width:100%;justify-content:center}
+.e3track button{flex:0 0 auto;height:calc(22*var(--u));padding:0 calc(9*var(--u));border-radius:calc(11*var(--u));font:700 calc(10.5*var(--u))/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#c9cdd2;white-space:nowrap;background:none;border:0}
+.e3track button[aria-pressed="true"]{color:#111;background:linear-gradient(#ffe27a,#ffc400);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.6)}
+.e3track .e3set{padding:0 calc(6*var(--u));color:#9ea3a9;display:grid;place-items:center}
+.e3track .e3set svg{width:calc(15*var(--u));height:calc(15*var(--u))}
+#camSnap .e3bar{position:absolute;left:0;right:0;top:calc((var(--sy) + 50)*var(--u));background:rgba(0,0,0,.38);border:0}
+#deck .e3bar{border-top:1px solid #000;margin-bottom:auto}
+/* the viewfinder keeps its own layers, so its buttons never float over a sheet or the Camera Roll */
+#vf{isolation:isolate}
+/* main screen: the other cameras stay in the Vault */
+#app.e3main #ioCams,#app.e3main #camsBtn,#app.e3main #snCams,#app.e3main #ioHdr{display:none}
+#app.e3main #ioPop .row:nth-child(2){display:none}
+.e3hud{position:absolute;left:calc(6*var(--u));right:calc(6*var(--u));bottom:calc(6*var(--u));z-index:4;display:flex;align-items:center;gap:calc(6*var(--u));flex-wrap:wrap;font:600 calc(11.5*var(--u))/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+.e3hud[hidden],.e3hud [hidden]{display:none}
+.e3hud>span{flex:1 1 auto;padding:calc(5*var(--u)) calc(8*var(--u));border-radius:calc(12*var(--u));background:rgba(0,0,0,.5)}
+.e3hud button{height:calc(26*var(--u));padding:0 calc(11*var(--u));border-radius:calc(13*var(--u));background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 calc(11.5*var(--u))/1 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.e3hud button.go{background:linear-gradient(#5aa0f2,#2f6fd1);border-color:#1d4f9e}
+.e3seg{display:flex;border-radius:calc(13*var(--u));overflow:hidden;border:1px solid rgba(255,255,255,.35)}
+.e3seg button{border:0;border-radius:0;background:rgba(0,0,0,.55)}
+.e3seg button[aria-pressed="true"]{background:#ffc400;color:#111;text-shadow:none}
+/* Camera Roll: classic 4-across square thumbnails, in every theme */
+#rollSheet .rollgrid,html.th-grind #rollSheet .rollgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(4*var(--u));padding:calc(2*var(--u))}
+html.th-grind #rollSheet #rollEmpty:not([hidden]){display:block}
+#rollSheet .rbook,#rollSheet .rkeys{display:none!important}
+#rollSheet .rollgrid button,html.th-grind #rollSheet .rollgrid button{box-shadow:none;border-radius:0;background:#1a1a1a}
+.crview{position:absolute;inset:0;z-index:30;background:#000;color:#fff;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden;touch-action:pan-y}
+.crview[hidden]{display:none}
+.crstage{position:absolute;inset:0;display:grid;place-items:center}
+.crstage img,.crstage video{max-width:100%;max-height:100%;width:auto;height:auto;display:block;-webkit-user-drag:none}
+.crstage [hidden]{display:none}
+.crstage.inL{animation:crInL .26s cubic-bezier(.2,.8,.2,1)}.crstage.inR{animation:crInR .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes crInL{from{transform:translateX(100%)}}@keyframes crInR{from{transform:translateX(-100%)}}
+.crtop,.crbot{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 calc(8*var(--u));background:linear-gradient(rgba(60,64,70,.82),rgba(18,20,22,.82));transition:opacity .2s;z-index:2}
+.crtop{top:0;height:calc(44*var(--u) + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);border-bottom:1px solid rgba(0,0,0,.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.crbot{bottom:0;height:calc(46*var(--u) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);border-top:1px solid rgba(0,0,0,.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.crview.bare .crtop,.crview.bare .crbot{opacity:0;pointer-events:none}
+.crtop b{font:700 calc(15*var(--u))/1 "Helvetica Neue",Helvetica,Arial,sans-serif;text-shadow:0 -1px 0 rgba(0,0,0,.7)}
+.crbtn{height:calc(30*var(--u));min-width:calc(52*var(--u));padding:0 calc(10*var(--u));border-radius:calc(5*var(--u));border:1px solid rgba(0,0,0,.75);background:linear-gradient(rgba(255,255,255,.26),rgba(255,255,255,.06) 50%,rgba(0,0,0,.12) 51%,rgba(0,0,0,.2));color:#fff;font:700 calc(12*var(--u))/1 "Helvetica Neue",Helvetica,Arial,sans-serif;text-shadow:0 -1px 0 rgba(0,0,0,.7);box-shadow:0 1px 0 rgba(255,255,255,.18)}
+.crbot button{width:calc(44*var(--u));height:calc(40*var(--u));display:grid;place-items:center;color:#fff;background:none;border:0}
+.crbot svg{width:calc(24*var(--u));height:calc(24*var(--u));filter:drop-shadow(0 -1px 0 rgba(0,0,0,.7))}
+.crbot #crFav[aria-pressed="true"]{color:#ff4f7b}.crbot #crFav[aria-pressed="true"] path{fill:currentColor}
+.crbot #crName{flex:1 1 auto;text-align:center;font:500 calc(10.5*var(--u))/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#d5d8dc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crask{position:absolute;inset:0;z-index:3;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+.crask[hidden]{display:none}
+.crsheet{width:100%;padding:calc(14*var(--u)) calc(18*var(--u)) calc(16*var(--u) + env(safe-area-inset-bottom,0px));display:grid;gap:calc(10*var(--u));background:linear-gradient(rgba(96,102,112,.95),rgba(48,52,60,.97));border-top:1px solid rgba(255,255,255,.35)}
+.crsheet button{height:calc(44*var(--u));border-radius:calc(10*var(--u));border:calc(2.5*var(--u)) solid rgba(0,0,0,.75);font:700 calc(18*var(--u))/1 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff;text-shadow:0 -1px 0 rgba(0,0,0,.6);background:linear-gradient(#6f757e,#3c4047 50%,#2a2d32 51%,#34383e)}
+.crsheet button.red{background:linear-gradient(#e96a62,#c6261c 50%,#b01208 51%,#c22a20)}
+@media (prefers-reduced-motion:reduce){.crstage.inL,.crstage.inR{animation:none}}
+</style>
