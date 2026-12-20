@@ -4305,13 +4305,15 @@ async function bulkPick(all) {
   all = Array.from(all || []);
   const isVid = f => /^video\//.test(f.type) || /\.(mov|mp4|m4v|webm|3gp|avi)$/i.test(f.name);
   const pics = all.filter(f => !isVid(f));
-  if (all.length > 1 && pics.length < 2) { hud(pics.length ? 'only 1 pic in there, the rest were vids. bulk is pics only' : 'those were all vids. bulk is pics only, pick pics'); if (pics.length) { S.batch = null; await fromFile(pics[0], false); } return true; }
+  const vids = all.filter(isVid);
+  if (vids.length >= 2 && pics.length === 0) { await vidBulk(vids); return true; }
+  if (all.length > 1 && pics.length < 2) { hud('mix of pics n vids: do pics in one bulk, vids in another'); if (pics.length) { S.batch = null; await fromFile(pics[0], false); } return true; }
   if (pics.length < 2) return false;
   if (S.screen !== 'cam' && S.screen !== 'edit') show('cam');
   S.batch = { queue:pics.slice(1), total:pics.length };
   await fromFile(pics[0], false);
   if (S.screen === 'edit') { markBatch(); hud('Pick your filter. Next puts it on all ' + pics.length + ' pics'); } else S.batch = null;
-  if (pics.length < all.length) setTimeout(() => hud('videos skipped, bulk is pics only'), 1800);
+  if (pics.length < all.length) setTimeout(() => hud('vids skipped. do vids in their own bulk'), 1800);
   return true;
 }
 $('#fileAny').addEventListener('change', async e => {
@@ -4322,6 +4324,36 @@ $('#fileAny').addEventListener('change', async e => {
 S.batch = null;
 function markBatch() { if (S.batch) { $('#editTitle').textContent = 'Bulk · ' + S.batch.total; $('#nextBtn').textContent = 'All ' + S.batch.total; } }
 function unmarkBatch() { S.batch = null; $('#nextBtn').textContent = 'Next'; }
+S.vbatch = null;
+async function vidBulk(vids) {
+  if (S.screen !== 'cam' && S.screen !== 'edit') show('cam');
+  S.vbatch = { queue:vids.slice(1), total:vids.length };
+  await processClip(vids[0]);
+  if (S.screen === 'edit' && S.kind === 'video') { $('#editTitle').textContent = 'Bulk · ' + vids.length; $('#nextBtn').textContent = 'All ' + vids.length; hud('Pick your filter. Next puts it on all ' + vids.length + ' vids'); }
+  else S.vbatch = null;
+}
+async function runVidBatch() {
+  const B = S.vbatch; S.vbatch = null; $('#nextBtn').textContent = 'Next'; if (!B) return;
+  const look = snapEdits(); look.strokes = []; look.warp = null; look.heals = []; look.caption = Object.assign({}, look.caption, { text:'' });
+  let done = 1, failed = 0;
+  for (let i = 0; i < B.queue.length; i++) {
+    hud('Vid ' + (i + 2) + ' of ' + B.total);
+    try {
+      await processClip(B.queue[i]);
+      if (S.kind !== 'video' || !VE.segs || !VE.segs.length) throw new Error('clip');
+      applyEdits(look); S.kind = 'video'; try { VE.v.pause(); } catch (e) {} veStopAudio();
+      showBusy(true, 'Vid ' + (i + 2) + ' of ' + B.total + ' · Saving 0%');
+      const blob = await exportVideo(), E = camEra();
+      S.shotNo = (S.shotNo + 1) % 10000; store.set('shotNo', S.shotNo);
+      const ext = /mp4/.test(blob.type) ? '.mp4' : '.webm', dur = VE.segs.reduce((a, x) => a + (x.dur || 0), 0);
+      S.roll.unshift({ kind:'video', blob, w:VE.w, h:VE.h, name:'VID_' + String(S.shotNo).padStart(4, '0') + ext, url:URL.createObjectURL(blob), fx:fxName(), phone:E.phone, dur, poster:VE.poster, time:B.queue[i].lastModified || Date.now() });
+      done++;
+    } catch (err) { console.error(err); failed++; }
+    showBusy(false);
+  }
+  renderRoll(); if (S.roll[0]) setLibThumb(S.roll[0].poster || S.roll[0].url);
+  hud(done + ' vids filtered' + (failed ? ', ' + failed + " wouldn't open" : '') + '. Save All grabs them');
+}
 async function picCanvas(file) {
   const im = await loadImg(file);
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, sc = Math.min(1, 2200 / Math.max(w, h));
@@ -4651,6 +4683,7 @@ async function finishVideo() {
     const ext = /mp4/.test(blob.type) ? '.mp4' : '.webm', dur = VE.segs.reduce((a, s) => a + (s.dur || 0), 0);
     const p = { kind:'video', blob, w:VE.w, h:VE.h, name:'VID_' + String(S.shotNo).padStart(4, '0') + ext, url:URL.createObjectURL(blob), fx:fxName(), phone:E.phone, dur, poster:VE.poster };
     S.roll.unshift(p); renderRoll(); setLibThumb(p.poster);
+    if (S.vbatch) { showBusy(false); await runVidBatch(); openShare(p); return; }
     if (VE.fromSegs) { VID.segs = []; VID.armed = false; renderProg(); syncVideoUI(); }
     if (snapUI()) { show('cam'); hud('Saved to Memories'); } else openShare(p);
   } catch (e) { console.error(e); VE.exporting = false; hud("couldn't save the vid, try again"); }
@@ -4724,7 +4757,7 @@ $('#nextBtn').addEventListener('click', async () => {
   showBusy(false);
 });
 $('#saveBtn').addEventListener('click', () => saveItem(S.current));
-$('#backCam').addEventListener('click', () => { if (S.batch) unmarkBatch(); show('cam'); });
+$('#backCam').addEventListener('click', () => { if (S.batch) unmarkBatch(); S.vbatch = null; $('#nextBtn').textContent = 'Next'; show('cam'); });
 $('#saveAllBtn').addEventListener('click', saveAll);
 $('#rTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.rollView = b.dataset.v; BOOK.pg = 0; renderRoll(); });
 $('#bkPrev').addEventListener('click', () => bookTurn(-1));
