@@ -4303,7 +4303,9 @@ async function fromFile(file, camera) {
 $('#fileCam').addEventListener('change', e => fromFile(e.target.files[0], true));
 async function bulkPick(all) {
   all = Array.from(all || []);
-  const pics = all.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
+  const isVid = f => /^video\//.test(f.type) || /\.(mov|mp4|m4v|webm|3gp|avi)$/i.test(f.name);
+  const pics = all.filter(f => !isVid(f));
+  if (all.length > 1 && pics.length < 2) { hud(pics.length ? 'only 1 pic in there, the rest were vids. bulk is pics only' : 'those were all vids. bulk is pics only, pick pics'); if (pics.length) { S.batch = null; await fromFile(pics[0], false); } return true; }
   if (pics.length < 2) return false;
   if (S.screen !== 'cam' && S.screen !== 'edit') show('cam');
   S.batch = { queue:pics.slice(1), total:pics.length };
@@ -4314,13 +4316,8 @@ async function bulkPick(all) {
 }
 $('#fileAny').addEventListener('change', async e => {
   const all = Array.from(e.target.files || []);
-  const pics = all.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
-  if (pics.length < 2) { S.batch = null; fromFile(all[0], false); return; }
-  /* bulk: style the first pic, then Next puts the same look on every pic */
-  S.batch = { queue:pics.slice(1), total:pics.length };
-  await fromFile(pics[0], false);
-  if (S.screen === 'edit') { markBatch(); hud('Pick your filter. Next puts it on all ' + pics.length + ' pics'); } else S.batch = null;
-  if (pics.length < all.length) setTimeout(() => hud('videos skipped, bulk is pics only'), 1800);
+  if (all.length > 1 && await bulkPick(all)) return;
+  S.batch = null; fromFile(all[0], false);
 });
 S.batch = null;
 function markBatch() { if (S.batch) { $('#editTitle').textContent = 'Bulk · ' + S.batch.total; $('#nextBtn').textContent = 'All ' + S.batch.total; } }
