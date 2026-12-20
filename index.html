@@ -1287,7 +1287,7 @@ html.th-grind #rollSheet #rollEmpty:not([hidden]){display:block}
     <p class="pronote">buying is coming soon. got a code? put it in to unlock everything</p>
     <input id="proCode" type="password" autocomplete="off" autocapitalize="off" placeholder="unlock code"><button class="bigbtn" id="proGo" type="button">Unlock</button><p class="proerr" id="proErr"></p></div></div>
   <button class="readyban" id="readyBan" type="button" hidden><img alt=""><span><b>your pic is ready</b><small>it's in your Roll &middot; tap to see it</small></span></button>
-  <input type="file" id="fileAny" accept="image/*,video/*" hidden>
+  <input type="file" id="fileAny" accept="image/*,video/*" multiple hidden>
   <input type="file" id="fileRetro" accept="image/*" hidden>
 </div>
 <video id="vid" playsinline muted autoplay></video>
@@ -4301,7 +4301,47 @@ async function fromFile(file, camera) {
   } catch (e) { console.error(e); showBusy(false); hud("that file isn't a pic this can open"); }
 }
 $('#fileCam').addEventListener('change', e => fromFile(e.target.files[0], true));
-$('#fileAny').addEventListener('change', e => fromFile(e.target.files[0], false));
+$('#fileAny').addEventListener('change', async e => {
+  const all = Array.from(e.target.files || []);
+  const pics = all.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
+  if (pics.length < 2) { S.batch = null; fromFile(all[0], false); return; }
+  /* bulk: style the first pic, then Next puts the same look on every pic */
+  S.batch = { queue:pics.slice(1), total:pics.length };
+  await fromFile(pics[0], false);
+  if (S.screen === 'edit') { markBatch(); hud('Pick your filter. Next puts it on all ' + pics.length + ' pics'); } else S.batch = null;
+  if (pics.length < all.length) setTimeout(() => hud('videos skipped, bulk is pics only'), 1800);
+});
+S.batch = null;
+function markBatch() { if (S.batch) { $('#editTitle').textContent = 'Bulk · ' + S.batch.total; $('#nextBtn').textContent = 'All ' + S.batch.total; } }
+function unmarkBatch() { S.batch = null; $('#nextBtn').textContent = 'Next'; }
+async function picCanvas(file) {
+  const im = await loadImg(file);
+  const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, sc = Math.min(1, 2200 / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return c;
+}
+async function runBatch(first) {
+  const B = S.batch; unmarkBatch(); if (!B) return 0;
+  const look = snapEdits(); look.strokes = []; look.warp = null; look.heals = []; look.caption = Object.assign({}, look.caption, { text:'' });
+  const fmt = S.format; let done = 1, failed = 0, mine = null;
+  for (let i = 0; i < B.queue.length; i++) {
+    showBusy(true, 'Filtering ' + (i + 2) + ' of ' + B.total); await raf();
+    const f = B.queue[i];
+    try {
+      const full = await picCanvas(f);
+      if (mine) dropCv(mine); mine = full;
+      S.srcFull = full; S.meta = { front:false, realFlash:false, imported:true, time:f.lastModified || Date.now() };
+      resetEdits(false); S.format = fmt; S.devCam = 'ig'; S.flare = S.flareDef; S.flareSeed = Math.random(); applyEdits(look); S.faces = null;
+      if (!(await within(develop().then(() => true, err => { console.error(err); return false; }), 40000, false))) throw new Error('develop');
+      const p = await within(exportPhoto(), 15000, null); if (!p) throw new Error('export');
+      p.time = S.meta.time; S.roll.unshift(p); trimRoll(); done++;
+    } catch (err) { console.error(err); failed++; }
+  }
+  renderRoll(); if (S.roll[0]) setLibThumb(S.roll[0].url);
+  showBusy(false);
+  hud(done + ' pics filtered' + (failed ? ', ' + failed + " wouldn't open" : '') + '. Save All grabs them');
+  return done;
+}
 $('#fileVid').addEventListener('change', e => { if (e.target.files[0]) processClip(e.target.files[0]); });
 
 /* ---------- video recording (Instagram 2013: hold to record, 3–15 s, clips you can delete) ---------- */
@@ -4669,12 +4709,14 @@ $('#nextBtn').addEventListener('click', async () => {
   if (S.kind === 'video') { finishVideo(); return; }
   if (capEditing) capIn.blur();
   showBusy(true, 'Saving');
-  try { const p = await within(exportPhoto(), 15000, null); if (!p) throw new Error('export took too long'); keepJob(p); S.roll.unshift(p); trimRoll(); renderRoll(); setLibThumb(p.url); openShare(p); }
+  try { const p = await within(exportPhoto(), 15000, null); if (!p) throw new Error('export took too long'); keepJob(p); S.roll.unshift(p); trimRoll(); renderRoll(); setLibThumb(p.url);
+    if (S.batch) { await runBatch(p); showBusy(false); openShare(p); return; }
+    openShare(p); }
   catch (e) { console.error(e); hud("couldn't finish that pic, try again"); }
   showBusy(false);
 });
 $('#saveBtn').addEventListener('click', () => saveItem(S.current));
-$('#backCam').addEventListener('click', () => show('cam'));
+$('#backCam').addEventListener('click', () => { if (S.batch) unmarkBatch(); show('cam'); });
 $('#saveAllBtn').addEventListener('click', saveAll);
 $('#rTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.rollView = b.dataset.v; BOOK.pg = 0; renderRoll(); });
 $('#bkPrev').addEventListener('click', () => bookTurn(-1));
