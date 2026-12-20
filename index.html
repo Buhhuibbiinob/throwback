@@ -4503,6 +4503,7 @@ async function stopSnap() {
 }
 
 /* ---------- video from a file (used when the live camera is blocked) ---------- */
+function clipWhy(e) { const m = String((e && e.message) || e || ''); return /timeout/.test(m) ? 'took too long to load' : /format/.test(m) ? "phone can't read this format" : /empty|frames/.test(m) ? 'came out empty' : (m.slice(0, 40) || 'unknown'); }
 async function processClip(file) {
   if (!canRecord()) { hud("can't record video on this browser, sorry"); return; }
   CLIP = true; showBusy(true, 'Developing');
@@ -4510,7 +4511,11 @@ async function processClip(file) {
   v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = url; v.style.cssText = HIDE;
   document.body.appendChild(v);
   try {
-    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; setTimeout(() => rej(new Error('timeout')), 15000); });
+    await new Promise((res, rej) => { let ok = false; const go = () => { if (!ok) { ok = true; res(); } };
+      v.onloadeddata = go; v.oncanplay = go; v.onloadedmetadata = () => { if (v.readyState >= 1) setTimeout(go, 400); };
+      v.onerror = () => rej(new Error('format ' + (v.error && v.error.code))); v.load();
+      v.play().then(() => v.pause()).catch(() => {});
+      setTimeout(() => rej(new Error('timeout')), 40000); });
     const ac = getAC(); let abuf = null; try { abuf = await ac.decodeAudioData(await file.arrayBuffer()); } catch (e) {}
     const out = document.createElement('canvas'); const [ow, oh] = outSize(); out.width = ow; out.height = oh; const ox = out.getContext('2d');
     const dest = ac.createMediaStreamDestination();
@@ -4534,7 +4539,7 @@ async function processClip(file) {
     r.rec.stop(); const blob = await r.done;
     CLIP = false; showBusy(false);
     await openVideoEditor([{ dur:len, blob }], false);
-  } catch (e) { console.error(e); hud("that video won't open, try another one"); }
+  } catch (e) { console.error(e); hud("that video won't open (" + clipWhy(e) + ")"); }
   finally { CLIP = false; showBusy(false); v.remove(); URL.revokeObjectURL(url); }
 }
 
