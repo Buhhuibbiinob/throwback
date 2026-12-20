@@ -1280,7 +1280,7 @@ html.th-grind #rollSheet #rollEmpty:not([hidden]){display:block}
   <input type="file" id="fileCam" accept="image/*" capture="user" hidden>
   <input type="file" id="fileVid" accept="video/*" capture="user" hidden>
   <input type="file" id="fileThru" accept="video/*" hidden>
-  <input type="file" id="fileUp" accept="image/*,video/*" hidden>
+  <input type="file" id="fileUp" accept="image/*,video/*" multiple hidden>
   <input type="file" id="fileBk" accept=".zip,application/zip" hidden>
   <div class="prosheet" id="proSheet" hidden><div class="probox"><button class="proX" id="proX" type="button" aria-label="Close">&times;</button><h3>Camera packs</h3>
     <ul class="packs" id="packList"></ul>
@@ -1288,7 +1288,7 @@ html.th-grind #rollSheet #rollEmpty:not([hidden]){display:block}
     <input id="proCode" type="password" autocomplete="off" autocapitalize="off" placeholder="unlock code"><button class="bigbtn" id="proGo" type="button">Unlock</button><p class="proerr" id="proErr"></p></div></div>
   <button class="readyban" id="readyBan" type="button" hidden><img alt=""><span><b>your pic is ready</b><small>it's in your Roll &middot; tap to see it</small></span></button>
   <input type="file" id="fileAny" accept="image/*,video/*" multiple hidden>
-  <input type="file" id="fileRetro" accept="image/*" hidden>
+  <input type="file" id="fileRetro" accept="image/*" multiple hidden>
 </div>
 <video id="vid" playsinline muted autoplay></video>
 <div class="lock" id="lock" hidden>
@@ -4301,6 +4301,17 @@ async function fromFile(file, camera) {
   } catch (e) { console.error(e); showBusy(false); hud("that file isn't a pic this can open"); }
 }
 $('#fileCam').addEventListener('change', e => fromFile(e.target.files[0], true));
+async function bulkPick(all) {
+  all = Array.from(all || []);
+  const pics = all.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
+  if (pics.length < 2) return false;
+  if (S.screen !== 'cam' && S.screen !== 'edit') show('cam');
+  S.batch = { queue:pics.slice(1), total:pics.length };
+  await fromFile(pics[0], false);
+  if (S.screen === 'edit') { markBatch(); hud('Pick your filter. Next puts it on all ' + pics.length + ' pics'); } else S.batch = null;
+  if (pics.length < all.length) setTimeout(() => hud('videos skipped, bulk is pics only'), 1800);
+  return true;
+}
 $('#fileAny').addEventListener('change', async e => {
   const all = Array.from(e.target.files || []);
   const pics = all.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
@@ -5303,6 +5314,7 @@ function grabRetro(fl, o) {
 /* without a live camera, the old machines can still develop a photo you pick */
 function pickRetro() { const i = $('#fileRetro'); i.value = ''; getAC(); i.click(); }
 $('#fileRetro').addEventListener('change', async e => {
+  if (e.target.files && e.target.files.length > 1 && await bulkPick(e.target.files)) return;
   const file = e.target.files[0]; if (!file) return;
   try {
     const im = await loadImg(file), w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, sc = Math.min(1, 2200 / Math.max(w, h));
@@ -6901,7 +6913,7 @@ function readyBanner(p) {
 $('#readyBan').addEventListener('click', () => { const b = $('#readyBan'), p = b._p; b.classList.remove('in'); b.hidden = true; if (p) { closeSheets(true); openRollItem(p); } });
 $('#dvStop').addEventListener('click', e => { e.stopPropagation(); DV.cancel = true; });
 $('#dvOv').addEventListener('pointerdown', e => e.stopPropagation());
-$('#fileUp').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) uploadToCam(f); });
+$('#fileUp').addEventListener('change', async e => { const fs = e.target.files; if (fs && fs.length > 1 && await bulkPick(fs)) return; const f = fs && fs[0]; if (f) uploadToCam(f); });
 ['#dUp', '#pUp', '#vUp'].forEach(id => $(id).addEventListener('click', openUpload));
 ['#dFlip', '#pFlip', '#vFlip'].forEach(id => $(id).addEventListener('click', () => { if (RT.rec) { hud('stop recording first'); return; } if (FILEV.on) { hud('tap your video chip up top to go back to the camera first'); return; } flipCamera(); }));
 $('#vPhoto').addEventListener('click', async () => {
